@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import inspect
 from pathlib import Path
 from typing import Iterable, List, Tuple
 
@@ -178,6 +179,21 @@ class RegressionResult:
 # Training and evaluation routines
 # ---------------------------------------------------------------------------
 
+def _balanced_sample_weights(labels: pd.Series) -> np.ndarray:
+    """Return per-sample weights that balance binary class representation."""
+
+    counts = labels.value_counts()
+    if counts.empty:
+        raise ValueError("Cannot compute sample weights on an empty label set.")
+
+    # Each class receives the same total weight.  This discourages the
+    # neural-network model from collapsing to the majority class.
+    total_samples = float(len(labels))
+    num_classes = float(len(counts))
+    class_weights = {cls: total_samples / (num_classes * count) for cls, count in counts.items()}
+    return labels.map(class_weights).to_numpy(dtype=float)
+
+
 def evaluate_survival_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: pd.DataFrame, y_test: pd.Series) -> List[ClassificationResult]:
     """Train and evaluate the survival models."""
     numeric = ["Born", "Age"]
@@ -227,8 +243,19 @@ def evaluate_survival_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: 
     ]
 
     results: List[ClassificationResult] = []
+    sample_weights = _balanced_sample_weights(y_train)
+
     for name, pipeline in models:
-        pipeline.fit(X_train, y_train)
+        fit_kwargs = {"model__sample_weight": sample_weights}
+        try:
+            pipeline.fit(X_train, y_train, **fit_kwargs)
+        except TypeError as exc:
+            signature = inspect.signature(pipeline.named_steps["model"].fit)
+            if "sample_weight" not in signature.parameters:
+                # Estimator does not support sample weights; fall back to unweighted fit.
+                pipeline.fit(X_train, y_train)
+            else:
+                raise exc
         predictions = pipeline.predict(X_test)
         total = int(len(y_test))
         correct = int((predictions == y_test).sum())
