@@ -40,6 +40,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.model_selection import GridSearchCV
 
 
 # ---------------------------------------------------------------------------
@@ -202,23 +203,42 @@ def evaluate_survival_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: 
     preprocessor_tree = build_preprocessor(numeric, categorical, scale_numeric=False)
     preprocessor_nn = build_preprocessor(numeric, categorical, scale_numeric=True)
 
+    decision_tree = Pipeline(
+        steps=[
+            ("preprocess", preprocessor_tree),
+            (
+                "model",
+                DecisionTreeClassifier(
+                    random_state=42,
+                    class_weight="balanced",
+                ),
+            ),
+        ]
+    )
+
+    # The original hand-tuned hyper-parameters yielded a shallow tree that
+    # struggled to model the minority "Saved" class.  To obtain a more robust
+    # decision tree we perform a modest grid-search using balanced-accuracy so
+    # that both survival outcomes are considered equally important during
+    # selection.  The search space is intentionally small to keep the training
+    # cost reasonable while still allowing the model to adapt its complexity to
+    # the data distribution.
+    decision_tree_tuned = GridSearchCV(
+        estimator=decision_tree,
+        param_grid={
+            "model__max_depth": [4, 6, 8, None],
+            "model__min_samples_split": [2, 5, 10, 20],
+            "model__min_samples_leaf": [1, 2, 4, 6],
+        },
+        scoring="balanced_accuracy",
+        cv=5,
+        n_jobs=None,
+    )
+
     models = [
         (
             "Decision Tree",
-            Pipeline(
-                steps=[
-                    ("preprocess", preprocessor_tree),
-                    (
-                        "model",
-                        DecisionTreeClassifier(
-                            random_state=42,
-                            max_depth=8,
-                            min_samples_split=10,
-                            min_samples_leaf=4,
-                        ),
-                    ),
-                ]
-            ),
+            decision_tree_tuned,
         ),
         (
             "Neural Network",
