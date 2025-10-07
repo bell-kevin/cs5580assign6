@@ -22,9 +22,41 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import importlib.util
 import inspect
 from pathlib import Path
+import subprocess
+import sys
 from typing import Iterable, List, Tuple
+
+
+def ensure_dependencies() -> None:
+    """Install any third-party packages required by the assignment script."""
+
+    requirements = {
+        "numpy": "numpy",
+        "pandas": "pandas",
+        "scikit-learn": "sklearn",
+    }
+
+    missing = [
+        package
+        for package, module_name in requirements.items()
+        if importlib.util.find_spec(module_name) is None
+    ]
+
+    if not missing:
+        return
+
+    print(
+        "Missing dependencies detected. Installing: " + ", ".join(missing),
+        flush=True,
+    )
+    subprocess.check_call([sys.executable, "-m", "pip", "install", *missing])
+
+
+ensure_dependencies()
+
 
 import numpy as np
 import pandas as pd
