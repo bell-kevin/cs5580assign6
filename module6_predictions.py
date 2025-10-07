@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable, List, Tuple
 
 import numpy as np
@@ -46,7 +47,19 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 def load_dataset(path: str) -> pd.DataFrame:
     """Load a Titanic CSV dataset, normalising column names and whitespace."""
-    df = pd.read_csv(path, encoding="utf-8-sig")
+    csv_path = Path(path)
+    if not csv_path.exists():
+        if not csv_path.is_absolute():
+            candidate = Path(__file__).resolve().parent / csv_path
+            if candidate.exists():
+                csv_path = candidate
+        if not csv_path.exists():
+            raise FileNotFoundError(
+                f"Dataset file '{path}' could not be found in the working directory "
+                "or alongside module6_predictions.py."
+            )
+
+    df = pd.read_csv(csv_path, encoding="utf-8-sig")
     df.columns = [col.strip() for col in df.columns]
 
     # Normalise string columns by stripping whitespace (if column is of object dtype).
