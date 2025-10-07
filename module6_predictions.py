@@ -218,7 +218,7 @@ def evaluate_survival_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: 
 
     # The original hand-tuned hyper-parameters yielded a shallow tree that
     # struggled to model the minority "Saved" class.  To obtain a more robust
-    # decision tree we perform a modest grid-search using balanced-accuracy so
+    # decision tree I perform a modest grid-search using balanced-accuracy so
     # that both survival outcomes are considered equally important during
     # selection.  The search space is intentionally small to keep the training
     # cost reasonable while still allowing the model to adapt its complexity to
